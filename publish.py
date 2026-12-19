@@ -12,6 +12,7 @@
   GRADUATION        SS_PERFORMANCE (по умолчанию: удачный ролик сам уходит
                     подписчикам) или MANUAL (переводите вручную в приложении)
   SHARE_TO_FEED     true/false, показывать ли ролик в сетке профиля (по умолчанию true)
+  POSTS_PER_RUN     сколько роликов публиковать за один запуск (по умолчанию 1)
 
 Запуск: python publish.py [--dry-run]
 """
@@ -53,10 +54,19 @@ def next_video():
 
 def main():
     dry_run = "--dry-run" in sys.argv
+    per_run = max(1, int(os.environ.get("POSTS_PER_RUN", "1") or 1))
+    for i in range(per_run):
+        if not publish_one(dry_run):
+            break
+        if i + 1 < per_run and not dry_run:
+            time.sleep(60)  # небольшая пауза между роликами
+
+
+def publish_one(dry_run):
     video = next_video()
     if video is None:
         print("Очередь пуста, публиковать нечего.")
-        return
+        return False
 
     caption_file = video.with_suffix(".txt")
     caption = caption_file.read_text(encoding="utf-8").strip() if caption_file.exists() else ""
@@ -70,7 +80,7 @@ def main():
     print(f"Режим перевода к подписчикам: {graduation}")
     if dry_run:
         print("Пробный прогон (--dry-run): ничего не отправлено.")
-        return
+        return False
 
     token = os.environ["IG_ACCESS_TOKEN"]
     user_id = os.environ["IG_USER_ID"]
@@ -127,6 +137,7 @@ def main():
         if new:
             w.writerow(["published_at_utc", "file", "media_id", "graduation"])
         w.writerow([dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), video.name, media_id, graduation])
+    return True
 
 
 if __name__ == "__main__":

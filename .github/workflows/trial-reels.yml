@@ -2,8 +2,9 @@ name: Пробные Reels по расписанию
 
 on:
   schedule:
-    # Каждый день в 15:00 UTC (18:00 по Москве). Поменяйте под нужный график.
-    - cron: "0 15 * * *"
+    # Каждый час с 08:00 до 23:00 по Москве (05:00–20:00 UTC): 16 запусков в день.
+    # Сколько роликов выходит за запуск, задаёт переменная POSTS_PER_RUN (по умолчанию 1).
+    - cron: "0 5-20 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -29,8 +30,10 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           GRADUATION: ${{ vars.GRADUATION || 'SS_PERFORMANCE' }}
           SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'true' }}
+          POSTS_PER_RUN: ${{ vars.POSTS_PER_RUN || '1' }}
         run: python publish.py
       - name: Сохранить очередь
+        if: always()
         run: |
           git config user.name "trial-reels-bot"
           git config user.email "trial-reels-bot@users.noreply.github.com"
