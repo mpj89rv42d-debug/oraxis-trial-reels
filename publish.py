@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Публикует следующий ролик из очереди как пробный Reels (Trial Reels) в Instagram.
+
+Очередь: папка queue/. Берётся первый по алфавиту .mp4/.mov.
+Подпись: файл с тем же именем и расширением .txt (необязательно).
+После публикации видео и подпись переносятся в published/, а в published/log.csv
+дописывается строка с датой и id публикации.
+
+Переменные окружения:
+  IG_ACCESS_TOKEN   долгоживущий токен Instagram API (Instagram Login)
+  IG_USER_ID        id аккаунта @oraxis_systems в Instagram API
+  GRADUATION        SS_PERFORMANCE (по умолчанию: удачный ролик сам уходит
+                    подписчикам) или MANUAL (переводите вручную в приложении)
+  SHARE_TO_FEED     true/false, показывать ли ролик в сетке профиля (по умолчанию true)
+
+Запуск: python publish.py [--dry-run]
+"""
+import csv
+import datetime as dt
+import json
+import os
+import shutil
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+API_VERSION = "v23.0"
+GRAPH = f"https://graph.instagram.com/{API_VERSION}"
+ROOT = Path(__file__).resolve().parent
+QUEUE = ROOT / "queue"
+DONE = ROOT / "published"
+VIDEO_EXT = {".mp4", ".mov"}
+
+
+def request(method, url, *, data=None, headers=None, body=None, timeout=600):
+    if data is not None:
+        body = urllib.parse.urlencode(data).encode()
+    req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"{method} {url.split('?')[0]} -> HTTP {e.code}: {e.read().decode()}")
+
+
+def next_video():
+    videos = sorted(p for p in QUEUE.iterdir() if p.suffix.lower() in VIDEO_EXT)
+    return videos[0] if videos else None
+
+
+def main():
+    dry_run = "--dry-run" in sys.argv
+    video = next_video()
+    if video is None:
+        print("Очередь пуста, публиковать нечего.")
+        return
+
+    caption_file = video.with_suffix(".txt")
+    caption = caption_file.read_text(encoding="utf-8").strip() if caption_file.exists() else ""
+    graduation = os.environ.get("GRADUATION", "SS_PERFORMANCE").upper()
+    if graduation not in {"SS_PERFORMANCE", "MANUAL"}:
+        raise SystemExit("GRADUATION должен быть SS_PERFORMANCE или MANUAL")
+    share_to_feed = os.environ.get("SHARE_TO_FEED", "true").lower()
+
+    print(f"Ролик: {video.name} ({video.stat().st_size / 1e6:.1f} МБ)")
+    print(f"Подпись: {caption[:80]!r}{'…' if len(caption) > 80 else ''}")
+    print(f"Режим перевода к подписчикам: {graduation}")
+    if dry_run:
+        print("Пробный прогон (--dry-run): ничего не отправлено.")
+        return
+
+    token = os.environ["IG_ACCESS_TOKEN"]
+    user_id = os.environ["IG_USER_ID"]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    # 1. Контейнер Reels с пометкой «пробный» и загрузкой файла напрямую (без хостинга).
+    container = request("POST", f"{GRAPH}/{user_id}/media", headers=auth, data={
+        "media_type": "REELS",
+        "upload_type": "resumable",
+        "caption": caption,
+        "share_to_feed": share_to_feed,
+        "trial_params": json.dumps({"graduation_strategy": graduation}),
+    })
+    container_id = container["id"]
+    upload_uri = container.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{API_VERSION}/{container_id}"
+    print(f"Контейнер создан: {container_id}")
+
+    # 2. Загрузка видео.
+    size = video.stat().st_size
+    request("POST", upload_uri, body=video.read_bytes(), headers={
+        "Authorization": f"OAuth {token}",
+        "offset": "0",
+        "file_size": str(size),
+    })
+    print("Видео загружено, ждём обработку…")
+
+    # 3. Ожидание обработки (до ~10 минут).
+    for _ in range(60):
+        status = request("GET", f"{GRAPH}/{container_id}?fields=status_code,status", headers=auth)
+        code = status.get("status_code")
+        if code == "FINISHED":
+            break
+        if code in {"ERROR", "EXPIRED"}:
+            raise SystemExit(f"Instagram не принял видео: {status}")
+        time.sleep(10)
+    else:
+        raise SystemExit("Обработка видео не закончилась за 10 минут, попробуем в следующий запуск.")
+
+    # 4. Публикация.
+    published = request("POST", f"{GRAPH}/{user_id}/media_publish", headers=auth,
+                        data={"creation_id": container_id})
+    media_id = published["id"]
+    print(f"Опубликовано как пробный Reels, id {media_id}")
+
+    # 5. Перенос в published/ и журнал.
+    DONE.mkdir(exist_ok=True)
+    shutil.move(str(video), DONE / video.name)
+    if caption_file.exists():
+        shutil.move(str(caption_file), DONE / caption_file.name)
+    log = DONE / "log.csv"
+    new = not log.exists()
+    with log.open("a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["published_at_utc", "file", "media_id", "graduation"])
+        w.writerow([dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), video.name, media_id, graduation])
+
+
+if __name__ == "__main__":
+    main()

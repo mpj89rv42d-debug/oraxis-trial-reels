@@ -1,0 +1,38 @@
+name: Пробные Reels по расписанию
+
+on:
+  schedule:
+    # Каждый день в 15:00 UTC (18:00 по Москве). Поменяйте под нужный график.
+    - cron: "0 15 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trial-reels
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Опубликовать следующий ролик
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          GRADUATION: ${{ vars.GRADUATION || 'SS_PERFORMANCE' }}
+          SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'true' }}
+        run: python publish.py
+      - name: Сохранить очередь
+        run: |
+          git config user.name "trial-reels-bot"
+          git config user.email "trial-reels-bot@users.noreply.github.com"
+          git add -A queue published
+          if ! git diff --cached --quiet; then git commit -m "Опубликован пробный Reels" && git push; fi
