@@ -6,6 +6,10 @@ on:
     # Сколько роликов выходит за запуск, задаёт переменная POSTS_PER_RUN (по умолчанию 1).
     - cron: "0 6-18/3 * * *"
   workflow_dispatch: {}
+  # Публикация вне расписания: любое изменение файла run-now.txt запускает выпуск.
+  push:
+    branches: [main]
+    paths: [run-now.txt]
 
 permissions:
   contents: write
