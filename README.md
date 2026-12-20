@@ -22,7 +22,7 @@
    с правами `instagram_basic` и `instagram_content_publish`, срок действия «Никогда».
 3. В репозитории GitHub: Settings → Secrets and variables → Actions:
    - секрет `IG_ACCESS_TOKEN`: маркер из шага 2;
-   - секрет `IG_USER_ID`: id профиля @oraxis_systems в Graph API;
+   - `IG_USER_ID` уже прописан в workflow (17841429880686169, @oraxis_systems);
    - (необязательно) переменная `GRADUATION`: `MANUAL`, если не хотите автоперевода.
 
 ## Ограничения Instagram

@@ -27,7 +27,7 @@ jobs:
       - name: Опубликовать следующий ролик
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID || '17841429880686169' }}
           GRADUATION: ${{ vars.GRADUATION || 'SS_PERFORMANCE' }}
           SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'true' }}
           POSTS_PER_RUN: ${{ vars.POSTS_PER_RUN || '1' }}
