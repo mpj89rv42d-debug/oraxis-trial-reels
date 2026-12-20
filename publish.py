@@ -15,6 +15,7 @@
                     вручную в приложении) или SS_PERFORMANCE (Instagram решает сам)
   SHARE_TO_FEED     true/false, показывать ли ролик в сетке профиля (по умолчанию false)
   POSTS_PER_RUN     сколько роликов публиковать за один запуск (по умолчанию 1)
+  VIDEO_BASE_URL    публичный адрес папки queue/, откуда Instagram скачает видео
 
 Запуск: python publish.py [--dry-run]
 """
@@ -90,28 +91,24 @@ def publish_one(dry_run):
     user_id = os.environ["IG_USER_ID"]
     auth = {"Authorization": f"Bearer {token}"}
 
-    # 1. Контейнер Reels с пометкой «пробный» и загрузкой файла напрямую (без хостинга).
-    container = request("POST", f"{GRAPH}/{user_id}/media", headers=auth, data={
+    # 1. Контейнер Reels с пометкой «пробный».
+    # trial_params Instagram принимает только при загрузке по ссылке (video_url),
+    # в документации Meta для прямой загрузки файла (upload_type=resumable) его нет.
+    params = {
         "media_type": "REELS",
-        "upload_type": "resumable",
         "caption": caption,
         "share_to_feed": share_to_feed,
         "trial_params": json.dumps({"graduation_strategy": graduation}),
-    })
+    }
+    base_url = os.environ.get("VIDEO_BASE_URL", "").rstrip("/")
+    if not base_url:
+        raise SystemExit("Не задан VIDEO_BASE_URL: без публичной ссылки на видео Instagram не делает ролик пробным.")
+    params["video_url"] = f"{base_url}/{urllib.parse.quote(video.name)}"
+    container = request("POST", f"{GRAPH}/{user_id}/media", headers=auth, data=params)
     container_id = container["id"]
-    upload_uri = container.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{API_VERSION}/{container_id}"
-    print(f"Контейнер создан: {container_id}")
+    print(f"Контейнер создан: {container_id}, видео по ссылке {params['video_url']}")
 
-    # 2. Загрузка видео.
-    size = video.stat().st_size
-    request("POST", upload_uri, body=video.read_bytes(), headers={
-        "Authorization": f"OAuth {token}",
-        "offset": "0",
-        "file_size": str(size),
-    })
-    print("Видео загружено, ждём обработку…")
-
-    # 3. Ожидание обработки (до ~10 минут).
+    # 2. Ожидание обработки (до ~10 минут).
     for _ in range(60):
         status = request("GET", f"{GRAPH}/{container_id}?fields=status_code,status", headers=auth)
         code = status.get("status_code")
@@ -123,18 +120,20 @@ def publish_one(dry_run):
     else:
         raise SystemExit("Обработка видео не закончилась за 10 минут, попробуем в следующий запуск.")
 
-    # 4. Публикация.
+    # 3. Публикация.
     published = request("POST", f"{GRAPH}/{user_id}/media_publish", headers=auth,
                         data={"creation_id": container_id})
     media_id = published["id"]
     print(f"Опубликовано как пробный Reels, id {media_id}")
     try:
         info = request("GET", f"{GRAPH}/{media_id}?fields=media_product_type,is_shared_to_feed,permalink", headers=auth)
+        if str(info.get("is_shared_to_feed")).lower() == "true" and share_to_feed == "false":
+            print("ВНИМАНИЕ: Instagram показал ролик в сетке, хотя просили не показывать.")
         print(f"Проверка Instagram: {info}")
     except SystemExit as e:
         print(f"Не удалось проверить публикацию: {e}")
 
-    # 5. Перенос в published/ и журнал.
+    # 4. Перенос в published/ и журнал.
     DONE.mkdir(exist_ok=True)
     shutil.move(str(video), DONE / video.name)
     if caption_file.exists():

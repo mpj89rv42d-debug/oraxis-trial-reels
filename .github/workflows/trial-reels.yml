@@ -37,6 +37,7 @@ jobs:
           SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'false' }}
           POSTS_PER_RUN: ${{ vars.POSTS_PER_RUN || '1' }}
           GRAPH_HOST: ${{ vars.GRAPH_HOST || 'graph.facebook.com' }}
+          VIDEO_BASE_URL: ${{ vars.VIDEO_BASE_URL || 'https://raw.githubusercontent.com/mpj89rv42d-debug/oraxis-trial-reels/main/queue' }}
         run: python publish.py
       - name: Сохранить очередь
         if: always()
