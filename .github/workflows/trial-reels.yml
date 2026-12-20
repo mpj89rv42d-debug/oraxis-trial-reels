@@ -31,6 +31,7 @@ jobs:
           GRADUATION: ${{ vars.GRADUATION || 'SS_PERFORMANCE' }}
           SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'true' }}
           POSTS_PER_RUN: ${{ vars.POSTS_PER_RUN || '1' }}
+          GRAPH_HOST: ${{ vars.GRAPH_HOST || 'graph.facebook.com' }}
         run: python publish.py
       - name: Сохранить очередь
         if: always()

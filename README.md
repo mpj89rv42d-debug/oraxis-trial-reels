@@ -14,16 +14,16 @@
 3. Запустить вне расписания: вкладка Actions → «Пробные Reels по расписанию» → Run workflow.
 
 ## Разовая настройка
-1. developers.facebook.com → создать приложение (тип Business) → продукт **Instagram**
-   → «API setup with Instagram login» → добавить аккаунт @oraxis_systems
-   → разрешения `instagram_business_basic` и `instagram_business_content_publish`
-   → сгенерировать токен.
-2. В приватном репозитории GitHub: Settings → Secrets and variables → Actions:
-   - секрет `IG_ACCESS_TOKEN`: токен из шага 1;
-   - секрет `IG_USER_ID`: id аккаунта (показан рядом с токеном);
+1. Приложение Meta «Oraxis Reels Autopost» (developers.facebook.com) со сценарием
+   «Управление сообщениями и контентом в Instagram», подключено к бизнес-портфолио,
+   в котором есть @oraxis_systems.
+2. В бизнес-портфолио: Настройки → Системные пользователи → создать пользователя,
+   назначить ему приложение и профиль @oraxis_systems → «Сгенерировать маркер»
+   с правами `instagram_basic` и `instagram_content_publish`, срок действия «Никогда».
+3. В репозитории GitHub: Settings → Secrets and variables → Actions:
+   - секрет `IG_ACCESS_TOKEN`: маркер из шага 2;
+   - секрет `IG_USER_ID`: id профиля @oraxis_systems в Graph API;
    - (необязательно) переменная `GRADUATION`: `MANUAL`, если не хотите автоперевода.
-3. Токен живёт 60 дней. Его нужно обновлять (кнопка в том же разделе Meta) и
-   заменять секрет, иначе публикации остановятся.
 
 ## Ограничения Instagram
 - Аккаунт профессиональный и публичный; лимит 100 публикаций через API в сутки.

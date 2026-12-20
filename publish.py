@@ -7,8 +7,10 @@
 дописывается строка с датой и id публикации.
 
 Переменные окружения:
-  IG_ACCESS_TOKEN   долгоживущий токен Instagram API (Instagram Login)
-  IG_USER_ID        id аккаунта @oraxis_systems в Instagram API
+  IG_ACCESS_TOKEN   токен системного пользователя Meta (бессрочный) с правами
+                    instagram_basic и instagram_content_publish
+  IG_USER_ID        id профессионального аккаунта @oraxis_systems в Graph API
+  GRAPH_HOST        graph.facebook.com (по умолчанию) или graph.instagram.com
   GRADUATION        SS_PERFORMANCE (по умолчанию: удачный ролик сам уходит
                     подписчикам) или MANUAL (переводите вручную в приложении)
   SHARE_TO_FEED     true/false, показывать ли ролик в сетке профиля (по умолчанию true)
@@ -29,7 +31,9 @@ import urllib.request
 from pathlib import Path
 
 API_VERSION = "v23.0"
-GRAPH = f"https://graph.instagram.com/{API_VERSION}"
+# graph.facebook.com — для токена системного пользователя (вход через Facebook для компаний);
+# graph.instagram.com — для токена из «входа через Instagram».
+GRAPH = f"https://{os.environ.get('GRAPH_HOST', 'graph.facebook.com')}/{API_VERSION}"
 ROOT = Path(__file__).resolve().parent
 QUEUE = ROOT / "queue"
 DONE = ROOT / "published"
