@@ -32,8 +32,8 @@ jobs:
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID || '17841429880686169' }}
-          GRADUATION: ${{ vars.GRADUATION || 'SS_PERFORMANCE' }}
-          SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'true' }}
+          GRADUATION: ${{ vars.GRADUATION || 'MANUAL' }}
+          SHARE_TO_FEED: ${{ vars.SHARE_TO_FEED || 'false' }}
           POSTS_PER_RUN: ${{ vars.POSTS_PER_RUN || '1' }}
           GRAPH_HOST: ${{ vars.GRAPH_HOST || 'graph.facebook.com' }}
         run: python publish.py

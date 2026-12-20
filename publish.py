@@ -11,9 +11,9 @@
                     instagram_basic и instagram_content_publish
   IG_USER_ID        id профессионального аккаунта @oraxis_systems в Graph API
   GRAPH_HOST        graph.facebook.com (по умолчанию) или graph.instagram.com
-  GRADUATION        SS_PERFORMANCE (по умолчанию: удачный ролик сам уходит
-                    подписчикам) или MANUAL (переводите вручную в приложении)
-  SHARE_TO_FEED     true/false, показывать ли ролик в сетке профиля (по умолчанию true)
+  GRADUATION        MANUAL (по умолчанию: удачные ролики переводите к подписчикам
+                    вручную в приложении) или SS_PERFORMANCE (Instagram решает сам)
+  SHARE_TO_FEED     true/false, показывать ли ролик в сетке профиля (по умолчанию false)
   POSTS_PER_RUN     сколько роликов публиковать за один запуск (по умолчанию 1)
 
 Запуск: python publish.py [--dry-run]
@@ -74,10 +74,10 @@ def publish_one(dry_run):
 
     caption_file = video.with_suffix(".txt")
     caption = caption_file.read_text(encoding="utf-8").strip() if caption_file.exists() else ""
-    graduation = os.environ.get("GRADUATION", "SS_PERFORMANCE").upper()
+    graduation = os.environ.get("GRADUATION", "MANUAL").upper()
     if graduation not in {"SS_PERFORMANCE", "MANUAL"}:
         raise SystemExit("GRADUATION должен быть SS_PERFORMANCE или MANUAL")
-    share_to_feed = os.environ.get("SHARE_TO_FEED", "true").lower()
+    share_to_feed = os.environ.get("SHARE_TO_FEED", "false").lower()
 
     print(f"Ролик: {video.name} ({video.stat().st_size / 1e6:.1f} МБ)")
     print(f"Подпись: {caption[:80]!r}{'…' if len(caption) > 80 else ''}")
