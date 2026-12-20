@@ -128,6 +128,11 @@ def publish_one(dry_run):
                         data={"creation_id": container_id})
     media_id = published["id"]
     print(f"Опубликовано как пробный Reels, id {media_id}")
+    try:
+        info = request("GET", f"{GRAPH}/{media_id}?fields=media_product_type,is_shared_to_feed,permalink", headers=auth)
+        print(f"Проверка Instagram: {info}")
+    except SystemExit as e:
+        print(f"Не удалось проверить публикацию: {e}")
 
     # 5. Перенос в published/ и журнал.
     DONE.mkdir(exist_ok=True)
